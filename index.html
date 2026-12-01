@@ -1,0 +1,1757 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>共テ数学 戦略タイマー＆分析ラボ</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="共テ数学ラボ" />
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface2: #1e293b;
+      --surface3: #273449;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --accent: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --purple: #8b5cf6;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: calc(84px + env(safe-area-inset-bottom));
+    }
+    /* 撤退フラッシュ演出 */
+    @keyframes retreatFlash {
+      0%, 100% { box-shadow: inset 0 0 0 0 rgba(239, 68, 68, 0); }
+      50% { box-shadow: inset 0 0 0 12px rgba(239, 68, 68, 0.85), inset 0 0 60px rgba(239, 68, 68, 0.45); }
+    }
+    body.retreat-alert::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9999;
+      animation: retreatFlash 0.9s ease-in-out infinite;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(11, 17, 32, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+    }
+    .header-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      font-weight: 800;
+      font-size: 1rem;
+      letter-spacing: 0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .subject-switch {
+      display: flex;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 4px;
+    }
+    .subject-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.85rem;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .subject-btn.active {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(59, 130, 246, 0.4);
+    }
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+    .retreat-banner {
+      display: none;
+      background: linear-gradient(90deg, #dc2626, #b91c1c);
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      margin-bottom: 14px;
+      font-weight: 700;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 8px 24px rgba(220, 38, 38, 0.35);
+    }
+    .retreat-banner.show { display: flex; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .card-title {
+      font-size: 0.98rem;
+      font-weight: 800;
+      margin: 0 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    @media (max-width: 640px) {
+      .grid-4 { grid-template-columns: repeat(2, 1fr); }
+      .grid-3 { grid-template-columns: repeat(2, 1fr); }
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn:hover { filter: brightness(1.1); }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-accent { background: var(--accent); border-color: var(--accent); color: #06281c; }
+    .btn-warn { background: var(--warn); border-color: var(--warn); color: #1c1302; }
+    .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .btn-sm { padding: 6px 10px; font-size: 0.78rem; border-radius: 8px; }
+    .btn-ghost { background: transparent; }
+
+    /* タイマー表示 */
+    .timer-hero {
+      text-align: center;
+      padding: 12px 8px 6px;
+    }
+    .timer-main {
+      font-size: clamp(2.8rem, 9vw, 4.4rem);
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.03em;
+      line-height: 1.05;
+    }
+    .timer-main.warn { color: var(--warn); }
+    .timer-main.danger { color: var(--danger); }
+    .timer-sub {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-top: 6px;
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .mode-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+    .pill {
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pill.active {
+      background: rgba(59, 130, 246, 0.2);
+      border-color: var(--primary);
+      color: #93c5fd;
+    }
+    .section-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .sec-btn {
+      text-align: left;
+      background: var(--surface2);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      color: var(--text);
+      cursor: pointer;
+      transition: 0.15s;
+      position: relative;
+    }
+    .sec-btn.active {
+      border-color: var(--primary);
+      background: rgba(59, 130, 246, 0.14);
+    }
+    .sec-btn.overtime {
+      border-color: var(--danger);
+      background: rgba(239, 68, 68, 0.16);
+    }
+    .sec-btn .sec-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 800;
+      font-size: 0.88rem;
+    }
+    .sec-btn .sec-time {
+      font-size: 1.35rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      margin: 4px 0 2px;
+    }
+    .sec-btn .sec-meta {
+      font-size: 0.74rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+    .progress-bar {
+      height: 6px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      transition: width 0.25s;
+    }
+    .progress-fill.warn { background: var(--warn); }
+    .progress-fill.danger { background: var(--danger); }
+
+    /* フォーム類 */
+    label.field-label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    input, select, textarea {
+      width: 100%;
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 10px;
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+    .chip-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--muted);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+    }
+    .chip.selected {
+      background: rgba(59, 130, 246, 0.22);
+      border-color: var(--primary);
+      color: #bfdbfe;
+    }
+    .chip.cause-selected {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: var(--danger);
+      color: #fecaca;
+    }
+    .sec-form-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .kpi-box {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .kpi-label { font-size: 0.74rem; color: var(--muted); font-weight: 700; }
+    .kpi-val { font-size: 1.5rem; font-weight: 900; font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .kpi-sub { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+    .good { color: #34d399; }
+    .bad { color: #f87171; }
+    .mid { color: #fbbf24; }
+
+    /* テーブル */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    th, td {
+      padding: 9px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th { color: var(--muted); font-weight: 700; font-size: 0.75rem; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+    }
+    .b-s { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+    .b-a { background: rgba(59, 130, 246, 0.2); color: #93c5fd; }
+    .b-b { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .b-c { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+
+    /* 横棒グラフ */
+    .bar-row {
+      display: grid;
+      grid-template-columns: 145px 1fr 74px;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 0.8rem;
+    }
+    .bar-track {
+      height: 10px;
+      background: var(--surface2);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--danger), var(--warn));
+      border-radius: 999px;
+    }
+
+    /* 下部ナビ */
+    nav.bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 200;
+      background: rgba(15, 23, 42, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
+    }
+    .nav-btn {
+      flex: 1;
+      max-width: 180px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+    }
+    .nav-btn span.ico { font-size: 1.2rem; line-height: 1; }
+    .nav-btn.active { color: #60a5fa; }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .order-trail {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .order-chip {
+      background: var(--surface3);
+      color: var(--text);
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.75rem;
+    }
+    .toast {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #10b981;
+      color: #052e16;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.85rem;
+      z-index: 9999;
+      display: none;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    .toast.show { display: block; }
+    .muted-note { font-size: 0.78rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">📐 共テ数学 戦略ラボ</div>
+      <div class="subject-switch" role="tablist">
+        <button class="subject-btn active" id="sw-1A" onclick="switchSubject('1A')">数ⅠA</button>
+        <button class="subject-btn" id="sw-2BC" onclick="switchSubject('2BC')">数ⅡBC</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="toast" class="toast"></div>
+
+  <main>
+    <!-- 撤退警告バナー -->
+    <div id="retreatBanner" class="retreat-banner">
+      <div id="retreatText">⚠️ 目標時間オーバー！沼る前に撤退判断を！</div>
+      <button class="btn btn-sm" style="background:rgba(255,255,255,0.2);border:none;color:#fff;" onclick="ackRetreatAlert()">確認</button>
+    </div>
+
+    <!-- ==================== TAB 1: タイマー ==================== -->
+    <section id="tab-timer" class="tab-panel active">
+      <div class="card">
+        <div class="mode-pills" id="modePills">
+          <button class="pill active" onclick="setDurationMode(70, '本番70分')">本番 70分</button>
+          <button class="pill" onclick="setDurationMode(65, '負荷65分')">負荷 65分</button>
+          <button class="pill" onclick="setDurationMode(60, '鬼負荷60分')">鬼負荷 60分</button>
+          <button class="pill" onclick="promptCustomDuration()">カスタム</button>
+        </div>
+
+        <div class="timer-hero">
+          <div id="timerDisplay" class="timer-main">70:00</div>
+          <div class="timer-sub">
+            <span>経過: <strong id="elapsedDisplay">00:00</strong></span>
+            <span>モード: <strong id="modeLabel">本番70分</strong></span>
+            <span>現在: <strong id="currentSecLabel">未選択</strong></span>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:14px;">
+          <button id="startPauseBtn" class="btn btn-primary" onclick="toggleTimer()">▶ スタート</button>
+          <button class="btn btn-accent" onclick="finishAndGoLog()">🏁 計測終了 → 結果入力へ</button>
+          <button class="btn btn-ghost" onclick="resetTimerConfirm()">↺ リセット</button>
+        </div>
+
+        <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:12px; font-size:0.8rem; color:var(--muted);">
+          <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+            <input type="checkbox" id="optSound" checked style="width:auto;" onchange="savePrefs()"> 🔔 警告音ON
+          </label>
+          <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+            <input type="checkbox" id="optFlash" checked style="width:auto;" onchange="savePrefs()"> 🚨 撤退フラッシュON
+          </label>
+          <button class="btn btn-sm btn-ghost" onclick="testAlert()">テスト鳴動</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>大問タップでラップ計測（好きな順番でOK）</span>
+          <span class="muted-note">目標超過で赤警告</span>
+        </div>
+        <div id="timerSectionGrid" class="section-grid"></div>
+        <div class="order-trail" id="orderTrail">
+          <span>解き順ログ：</span><span class="muted-note">大問をタップすると自動記録されます</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: 結果・振り返り入力 ==================== -->
+    <section id="tab-log" class="tab-panel">
+      <div class="card">
+        <div class="card-title">
+          <span id="logFormTitle">📝 演習ログ・振り返り登録</span>
+          <button class="btn btn-sm btn-ghost" onclick="resetLogForm()">新規クリア</button>
+        </div>
+
+        <div class="grid-3" style="margin-bottom:10px;">
+          <div>
+            <label class="field-label">実施日</label>
+            <input type="date" id="inDate" />
+          </div>
+          <div>
+            <label class="field-label">出典・模試タグ</label>
+            <select id="inSource">
+              <option value="過去問">過去問（本試/追試）</option>
+              <option value="駿台">駿台（実戦/青パック等）</option>
+              <option value="河合">河合（全統/黒本/桃パック等）</option>
+              <option value="代ゼミ">代ゼミ（白本/模試等）</option>
+              <option value="予想パック">予想パック（Z会/Kパック等）</option>
+              <option value="その他">その他</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">制限時間モード</label>
+            <select id="inMode">
+              <option value="70">本番 70分</option>
+              <option value="65">負荷 65分</option>
+              <option value="60">鬼負荷 60分</option>
+              <option value="custom">その他/手動</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:10px;">
+          <div>
+            <label class="field-label">回次・タイトル（例：2025本試 / 駿台第2回）</label>
+            <input type="text" id="inTitle" placeholder="例：2025本試" />
+          </div>
+          <div>
+            <label class="field-label">解き順（自動反映・手動編集も可）</label>
+            <input type="text" id="inOrder" placeholder="例：第1問 → 第2問 → 第4問 → 第3問" />
+          </div>
+        </div>
+
+        <!-- リアルタイムプレビュー -->
+        <div class="grid-4" id="liveSummary" style="margin:12px 0;"></div>
+      </div>
+
+      <!-- 大問別カード -->
+      <div id="sectionForms"></div>
+
+      <div class="card">
+        <label class="field-label">全体振り返り・次回の戦略メモ（撤退判断・マーク検算ルールなど）</label>
+        <textarea id="inMemo" rows="3" placeholder="例：第2問の対数計算で3分詰まった。次からは計算が2行膨らんだら即飛ばす。"></textarea>
+        <div style="display:flex; gap:10px; margin-top:12px; flex-wrap:wrap;">
+          <button class="btn btn-primary" style="flex:1;" onclick="saveRecord()">💾 この演習ログを保存する</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: 分析ダッシュボード ==================== -->
+    <section id="tab-analytics" class="tab-panel">
+      <div class="grid-4" id="kpiGrid" style="margin-bottom:14px;"></div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>📈 実得点 vs ポテンシャル点 vs 目標ライン</span>
+          <span class="muted-note">青:実点 / 緑点線:ポテンシャル / 黄:目標</span>
+        </div>
+        <div id="trendChartWrap" style="width:100%; overflow-x:auto;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>🎯 ジャンル別 得意・不得意マトリクス</span>
+          <select id="genreSort" style="width:auto; padding:5px 8px; font-size:0.78rem;" onchange="renderAnalytics()">
+            <option value="weak">苦手順（得点率低い順）</option>
+            <option value="strong">得意順（得点率高い順）</option>
+            <option value="overtime">時間超過率が高い順</option>
+            <option value="count">演習回数が多い順</option>
+          </select>
+        </div>
+        <div class="table-wrap" id="genreMatrixWrap"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>🚨 失点原因ランキング</span></div>
+          <div id="causeChartWrap"></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>📚 出典・模試別スコア比較</span></div>
+          <div id="sourceCompareWrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: 履歴・設定・同期 ==================== -->
+    <section id="tab-history" class="tab-panel">
+      <div class="card">
+        <div class="card-title">
+          <span>📚 演習履歴</span>
+          <select id="histSourceFilter" style="width:auto; padding:5px 8px; font-size:0.78rem;" onchange="renderHistory()">
+            <option value="ALL">全出典</option>
+            <option value="過去問">過去問</option>
+            <option value="駿台">駿台</option>
+            <option value="河合">河合</option>
+            <option value="代ゼミ">代ゼミ</option>
+            <option value="予想パック">予想パック</option>
+            <option value="その他">その他</option>
+          </select>
+        </div>
+        <div id="historyList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>⚙️ 科目設定（目標点・大問構成・撤退ライン）</span>
+          <button class="btn btn-sm btn-primary" onclick="saveSubjectSettings()">設定を保存</button>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label class="field-label">この科目の目標点（点）</label>
+          <input type="number" id="setTargetScore" min="0" max="100" style="max-width:160px;" />
+        </div>
+        <div id="settingsSections"></div>
+        <p class="muted-note" style="margin-top:8px;">※数ⅡBCの選択3分野を変更したい場合は、第4〜6問の名称・デフォルト系統を書き換えて保存すればOK。</p>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>☁️ デバイス間データ同期（JSONバックアップ）</span></div>
+        <p class="muted-note" style="margin-top:0;">iPhone・iPad・PC間でデータを移すときはJSONをエクスポートして別端末でインポート（重複マージ対応）してね。</p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <button class="btn btn-primary" onclick="exportJSONFile()">⬇ JSONファイル保存</button>
+          <button class="btn" onclick="copyJSONClipboard()">📋 JSONをコピー</button>
+          <label class="btn" style="cursor:pointer;">
+            ⬆ JSONファイル読込
+            <input type="file" accept=".json,application/json" style="display:none;" onchange="importJSONFile(event)" />
+          </label>
+        </div>
+        <label class="field-label">またはJSONテキストを直接貼り付けてインポート（マージ）</label>
+        <textarea id="jsonPasteArea" rows="3" placeholder='{"version":1,"records":[...]}'></textarea>
+        <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+          <button class="btn btn-accent btn-sm" onclick="importJSONText(false)">＋ 既存データにマージ</button>
+          <button class="btn btn-danger btn-sm" onclick="importJSONText(true)">⚠️ 完全上書き</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="timer" onclick="switchTab('timer')"><span class="ico">⏱</span>計測</button>
+    <button class="nav-btn" data-tab="log" onclick="switchTab('log')"><span class="ico">📝</span>結果入力</button>
+    <button class="nav-btn" data-tab="analytics" onclick="switchTab('analytics')"><span class="ico">📊</span>分析</button>
+    <button class="nav-btn" data-tab="history" onclick="switchTab('history')"><span class="ico">⚙️</span>履歴/設定</button>
+  </nav>
+
+<script>
+/* =========================================================
+   定数・初期設定（新課程 共テ数ⅠA / 数ⅡBC対応）
+========================================================= */
+const STORAGE_KEY = 'kyotsu_math_lab_v1';
+
+const LOSS_CAUSES = [
+  '計算沼',
+  '誘導・条件読み落とし',
+  'マーク不安/ミス',
+  '解法ド忘れ',
+  '時間切れ'
+];
+
+const GENRE_PRESETS = {
+  '1A': [
+    '数と式・命題',
+    '図形と計量',
+    '2次関数',
+    'データの分析',
+    '図形の性質',
+    '場合の数・確率'
+  ],
+  '2BC': [
+    '三角関数',
+    '指数・対数',
+    '微分・積分',
+    '図形と方程式',
+    '式と証明・複素数と方程式',
+    '数列',
+    '統計的な推測',
+    'ベクトル',
+    '複素数平面・式と曲線'
+  ]
+};
+
+const DEFAULT_SETTINGS = {
+  '1A': {
+    targetScore: 85,
+    sections: [
+      { id: 'q1', name: '第1問', maxScore: 30, targetMin: 18, defaultGenres: ['数と式・命題', '図形と計量'] },
+      { id: 'q2', name: '第2問', maxScore: 30, targetMin: 20, defaultGenres: ['2次関数', 'データの分析'] },
+      { id: 'q3', name: '第3問', maxScore: 20, targetMin: 16, defaultGenres: ['図形の性質'] },
+      { id: 'q4', name: '第4問', maxScore: 20, targetMin: 16, defaultGenres: ['場合の数・確率'] }
+    ]
+  },
+  '2BC': {
+    targetScore: 80,
+    sections: [
+      { id: 'q1', name: '第1問', maxScore: 15, targetMin: 10, defaultGenres: ['三角関数'] },
+      { id: 'q2', name: '第2問', maxScore: 15, targetMin: 10, defaultGenres: ['指数・対数'] },
+      { id: 'q3', name: '第3問', maxScore: 22, targetMin: 14, defaultGenres: ['微分・積分'] },
+      { id: 'q4', name: '第4問(選択)', maxScore: 16, targetMin: 12, defaultGenres: ['数列'] },
+      { id: 'q5', name: '第5問(選択)', maxScore: 16, targetMin: 12, defaultGenres: ['統計的な推測'] },
+      { id: 'q6', name: '第6問(選択)', maxScore: 16, targetMin: 12, defaultGenres: ['ベクトル'] }
+    ]
+  }
+};
+
+/* =========================================================
+   状態管理
+========================================================= */
+let appData = loadData();
+let currentSubject = '1A';
+let editingRecordId = null;
+
+// タイマー状態（Date.now() ベースでスリープずれ防止）
+let timerState = createEmptyTimerState('1A');
+let timerInterval = null;
+let audioCtx = null;
+
+function createEmptyTimerState(subj) {
+  const secs = appData.settings[subj].sections;
+  const secMs = {};
+  const alerted = {};
+  secs.forEach(s => { secMs[s.id] = 0; alerted[s.id] = false; });
+  return {
+    subject: subj,
+    limitMin: 70,
+    modeLabel: '本番70分',
+    running: false,
+    lastTickTs: null,
+    totalElapsedMs: 0,
+    activeSecId: null,
+    secMs,
+    alerted,
+    warn5MinDone: false,
+    finishDone: false,
+    order: [],
+    retreatDismissed: false
+  };
+}
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        version: 1,
+        prefs: parsed.prefs || { sound: true, flash: true },
+        settings: parsed.settings || structuredClone(DEFAULT_SETTINGS),
+        records: Array.isArray(parsed.records) ? parsed.records : []
+      };
+    }
+  } catch (e) { console.error(e); }
+  return {
+    version: 1,
+    prefs: { sound: true, flash: true },
+    settings: structuredClone(DEFAULT_SETTINGS),
+    records: []
+  };
+}
+
+function persistData() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+}
+
+function esc(str) {
+  return String(str ?? '').replace(/[&<>"']/g, m => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[m]));
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+/* =========================================================
+   オーディオ＆アラート
+========================================================= */
+function ensureAudio() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+}
+
+function playBeep(type = 'retreat') {
+  if (!appData.prefs.sound) return;
+  try {
+    ensureAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const freqs = type === 'finish' ? [880, 660, 880, 440] : type === 'warn5' ? [740, 740] : [920, 620, 920];
+    freqs.forEach((f, idx) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, now + idx * 0.16);
+      gain.gain.setValueAtTime(0.18, now + idx * 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.14);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now + idx * 0.16);
+      osc.stop(now + idx * 0.16 + 0.15);
+    });
+  } catch (e) {}
+}
+
+function triggerRetreatVisual(text, soundType = 'retreat') {
+  const banner = document.getElementById('retreatBanner');
+  document.getElementById('retreatText').textContent = text;
+  banner.classList.add('show');
+  if (appData.prefs.flash) {
+    document.body.classList.add('retreat-alert');
+  }
+  playBeep(soundType);
+}
+
+function clearRetreatVisual() {
+  document.getElementById('retreatBanner').classList.remove('show');
+  document.body.classList.remove('retreat-alert');
+}
+
+function ackRetreatAlert() {
+  timerState.retreatDismissed = true;
+  clearRetreatVisual();
+}
+
+function testAlert() {
+  ensureAudio();
+  triggerRetreatVisual('⚠️ テスト警告：撤退ラインを超過しました！次へ飛ばす判断を！', 'retreat');
+  setTimeout(() => clearRetreatVisual(), 2600);
+}
+
+function savePrefs() {
+  appData.prefs.sound = document.getElementById('optSound').checked;
+  appData.prefs.flash = document.getElementById('optFlash').checked;
+  persistData();
+}
+
+/* =========================================================
+   科目・タブ切り替え
+========================================================= */
+function switchSubject(subj) {
+  if (subj === currentSubject) return;
+  if (timerState.running || timerState.totalElapsedMs > 0) {
+    if (!confirm('計測中のタイマーをリセットして科目を切り替えますか？')) return;
+  }
+  stopTimerLoop();
+  clearRetreatVisual();
+  currentSubject = subj;
+  document.getElementById('sw-1A').classList.toggle('active', subj === '1A');
+  document.getElementById('sw-2BC').classList.toggle('active', subj === '2BC');
+  timerState = createEmptyTimerState(subj);
+  editingRecordId = null;
+  renderAll();
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  if (tab === 'analytics') renderAnalytics();
+  if (tab === 'history') { renderHistory(); renderSettings(); }
+}
+
+/* =========================================================
+   タイマーロジック
+========================================================= */
+function setDurationMode(min, label) {
+  if (timerState.running) return showToast('一時停止してから時間を変えてね');
+  timerState.limitMin = min;
+  timerState.modeLabel = label;
+  document.querySelectorAll('#modePills .pill').forEach(p => {
+    p.classList.toggle('active', p.textContent.includes(String(min)));
+  });
+  renderTimerUI();
+}
+
+function promptCustomDuration() {
+  if (timerState.running) return showToast('一時停止してから時間を変えてね');
+  const v = prompt('制限時間（分）を入力してね', String(timerState.limitMin));
+  const num = Number(v);
+  if (num > 0 && num <= 180) {
+    timerState.limitMin = num;
+    timerState.modeLabel = `カスタム${num}分`;
+    document.querySelectorAll('#modePills .pill').forEach((p, i) => p.classList.toggle('active', i === 3));
+    renderTimerUI();
+  }
+}
+
+function toggleTimer() {
+  ensureAudio();
+  if (timerState.running) {
+    syncTick();
+    timerState.running = false;
+    stopTimerLoop();
+  } else {
+    if (!timerState.activeSecId) {
+      // 未選択なら第1問を自動選択
+      const firstId = appData.settings[currentSubject].sections[0].id;
+      selectTimerSection(firstId, true);
+    }
+    timerState.running = true;
+    timerState.lastTickTs = Date.now();
+    timerInterval = setInterval(onTimerInterval, 250);
+  }
+  renderTimerUI();
+}
+
+function stopTimerLoop() {
+  if (timerInterval) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+}
+
+function selectTimerSection(secId, silentStart = false) {
+  ensureAudio();
+  if (timerState.running) syncTick();
+  if (timerState.activeSecId !== secId) {
+    timerState.activeSecId = secId;
+    timerState.retreatDismissed = false;
+    clearRetreatVisual();
+    // 解き順ログ：直前と異なる大問なら追加
+    if (timerState.order[timerState.order.length - 1] !== secId) {
+      timerState.order.push(secId);
+    }
+  }
+  if (!timerState.running && !silentStart) {
+    // 停止中に大問タップしたら自動スタート
+    timerState.running = true;
+    timerState.lastTickTs = Date.now();
+    timerInterval = setInterval(onTimerInterval, 250);
+  }
+  renderTimerUI();
+}
+
+function syncTick() {
+  if (!timerState.running || !timerState.lastTickTs) return;
+  const now = Date.now();
+  const delta = now - timerState.lastTickTs;
+  timerState.lastTickTs = now;
+  timerState.totalElapsedMs += delta;
+  if (timerState.activeSecId) {
+    timerState.secMs[timerState.activeSecId] = (timerState.secMs[timerState.activeSecId] || 0) + delta;
+  }
+}
+
+function onTimerInterval() {
+  syncTick();
+  checkAlerts();
+  renderTimerUI();
+}
+
+function checkAlerts() {
+  const limitMs = timerState.limitMin * 60000;
+  const remMs = limitMs - timerState.totalElapsedMs;
+
+  if (!timerState.warn5MinDone && remMs <= 5 * 60000 && remMs > 0) {
+    timerState.warn5MinDone = true;
+    triggerRetreatVisual('⏰ 残り5分！マーク漏れ＆見直しチェックへ！', 'warn5');
+  }
+  if (!timerState.finishDone && remMs <= 0) {
+    timerState.finishDone = true;
+    triggerRetreatVisual('🔔 試験時間終了！鉛筆を置いて結果入力へ進もう！', 'finish');
+  }
+  if (timerState.activeSecId) {
+    const secDef = appData.settings[currentSubject].sections.find(s => s.id === timerState.activeSecId);
+    if (secDef) {
+      const targetMs = secDef.targetMin * 60000;
+      const usedMs = timerState.secMs[secDef.id] || 0;
+      if (usedMs >= targetMs && !timerState.alerted[secDef.id]) {
+        timerState.alerted[secDef.id] = true;
+        triggerRetreatVisual(`⚠️ ${secDef.name} が目標 ${secDef.targetMin}分 を超過！撤退・次問移行の判断を！`, 'retreat');
+      }
+    }
+  }
+}
+
+function resetTimerConfirm() {
+  if (timerState.totalElapsedMs > 0 && !confirm('タイマー計測をリセットしますか？')) return;
+  stopTimerLoop();
+  clearRetreatVisual();
+  const prevMin = timerState.limitMin;
+  const prevLabel = timerState.modeLabel;
+  timerState = createEmptyTimerState(currentSubject);
+  timerState.limitMin = prevMin;
+  timerState.modeLabel = prevLabel;
+  renderTimerUI();
+}
+
+function formatMMSS(ms) {
+  const neg = ms < 0;
+  const totalSec = Math.floor(Math.abs(ms) / 1000);
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${neg ? '-' : ''}${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function renderTimerUI() {
+  const limitMs = timerState.limitMin * 60000;
+  const remMs = limitMs - timerState.totalElapsedMs;
+  const disp = document.getElementById('timerDisplay');
+  disp.textContent = formatMMSS(remMs);
+  disp.className = 'timer-main' + (remMs <= 0 ? ' danger' : remMs <= 5 * 60000 ? ' warn' : '');
+
+  document.getElementById('elapsedDisplay').textContent = formatMMSS(timerState.totalElapsedMs);
+  document.getElementById('modeLabel').textContent = timerState.modeLabel;
+
+  const secs = appData.settings[currentSubject].sections;
+  const curSec = secs.find(s => s.id === timerState.activeSecId);
+  document.getElementById('currentSecLabel').textContent = curSec ? curSec.name : '未選択';
+
+  const spBtn = document.getElementById('startPauseBtn');
+  spBtn.textContent = timerState.running ? '⏸ 一時停止' : (timerState.totalElapsedMs > 0 ? '▶ 再開' : '▶ スタート');
+  spBtn.className = 'btn ' + (timerState.running ? 'btn-warn' : 'btn-primary');
+
+  // 大問グリッド
+  const grid = document.getElementById('timerSectionGrid');
+  grid.innerHTML = secs.map(s => {
+    const used = timerState.secMs[s.id] || 0;
+    const targetMs = s.targetMin * 60000;
+    const ratio = Math.min(100, (used / targetMs) * 100);
+    const over = used >= targetMs;
+    const near = !over && ratio >= 80;
+    const isActive = timerState.activeSecId === s.id;
+    return `
+      <button class="sec-btn ${isActive ? 'active' : ''} ${over ? 'overtime' : ''}" onclick="selectTimerSection('${s.id}')">
+        <div class="sec-head">
+          <span>${esc(s.name)}</span>
+          <span>${isActive && timerState.running ? '🔴' : over ? '⚠️' : `${s.maxScore}点`}</span>
+        </div>
+        <div class="sec-time">${formatMMSS(used)}</div>
+        <div class="sec-meta">
+          <span>目標 ${s.targetMin}分</span>
+          <span>${over ? '+' + formatMMSS(used - targetMs) : '残 ' + formatMMSS(targetMs - used)}</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill ${over ? 'danger' : near ? 'warn' : ''}" style="width:${ratio}%"></div>
+        </div>
+      </button>
+    `;
+  }).join('');
+
+  // 解き順表示
+  const trail = document.getElementById('orderTrail');
+  if (timerState.order.length === 0) {
+    trail.innerHTML = '<span>解き順ログ：</span><span class="muted-note">大問をタップすると自動記録されます</span>';
+  } else {
+    const names = timerState.order.map(id => {
+      const f = secs.find(x => x.id === id);
+      return `<span class="order-chip">${esc(f ? f.name : id)}</span>`;
+    }).join('<span>→</span>');
+    trail.innerHTML = '<span>解き順ログ：</span>' + names;
+  }
+}
+
+function finishAndGoLog() {
+  if (timerState.running) {
+    syncTick();
+    timerState.running = false;
+    stopTimerLoop();
+  }
+  clearRetreatVisual();
+  const secs = appData.settings[currentSubject].sections;
+
+  editingRecordId = null;
+  buildLogForm(null, {
+    mode: [70, 65, 60].includes(timerState.limitMin) ? String(timerState.limitMin) : 'custom',
+    order: timerState.order.map(id => (secs.find(s => s.id === id)?.name || id)).join(' → '),
+    secSecMap: Object.fromEntries(secs.map(s => [s.id, Math.round((timerState.secMs[s.id] || 0) / 1000)]))
+  });
+  switchTab('log');
+  showToast('計測タイムを結果入力に反映したよ！');
+}
+
+/* =========================================================
+   結果入力フォーム（タイマー連動＆手動入力）
+========================================================= */
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function resetLogForm() {
+  editingRecordId = null;
+  buildLogForm(null, null);
+}
+
+function buildLogForm(existingRec = null, fromTimer = null) {
+  const subjSetting = appData.settings[currentSubject];
+  const genres = GENRE_PRESETS[currentSubject];
+
+  document.getElementById('logFormTitle').textContent = existingRec
+    ? `✏️ ログ編集（${currentSubject === '1A' ? '数ⅠA' : '数ⅡBC'}）`
+    : `📝 演習ログ・振り返り登録（${currentSubject === '1A' ? '数ⅠA' : '数ⅡBC'}）`;
+
+  document.getElementById('inDate').value = existingRec ? existingRec.date : todayStr();
+  document.getElementById('inSource').value = existingRec ? existingRec.source : '過去問';
+  document.getElementById('inMode').value = existingRec ? existingRec.mode : (fromTimer ? fromTimer.mode : '70');
+  document.getElementById('inTitle').value = existingRec ? existingRec.title : '';
+  document.getElementById('inOrder').value = existingRec ? existingRec.order : (fromTimer ? fromTimer.order : '');
+  document.getElementById('inMemo').value = existingRec ? existingRec.memo : '';
+
+  const container = document.getElementById('sectionForms');
+  container.innerHTML = subjSetting.sections.map((s, idx) => {
+    const recSec = existingRec ? existingRec.sections[idx] : null;
+    const totalSec = recSec ? recSec.timeSec : (fromTimer ? (fromTimer.secSecMap[s.id] || 0) : 0);
+    const tMin = Math.floor(totalSec / 60);
+    const tSec = totalSec % 60;
+    const score = recSec ? recSec.score : '';
+    const pot = recSec ? recSec.potential : '';
+    const maxS = recSec ? recSec.maxScore : s.maxScore;
+    const selGenres = recSec ? (recSec.genres || []) : [...(s.defaultGenres || [])];
+    const customG = recSec ? (recSec.customGenre || '') : '';
+    const selCauses = recSec ? (recSec.causes || []) : [];
+    const secMemo = recSec ? (recSec.note || '') : '';
+
+    const genreChips = genres.map(g => `
+      <span class="chip ${selGenres.includes(g) ? 'selected' : ''}" data-sec="${idx}" data-genre="${esc(g)}" onclick="toggleChip(this, 'selected')">${esc(g)}</span>
+    `).join('');
+
+    const causeChips = LOSS_CAUSES.map(c => `
+      <span class="chip ${selCauses.includes(c) ? 'cause-selected' : ''}" data-sec="${idx}" data-cause="${esc(c)}" onclick="toggleChip(this, 'cause-selected')">${esc(c)}</span>
+    `).join('');
+
+    return `
+      <div class="sec-form-card" data-sec-idx="${idx}">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
+          <strong style="font-size:0.95rem;">${esc(s.name)} <span class="muted-note">(目標 ${s.targetMin}分)</span></strong>
+          <button type="button" class="btn btn-sm btn-ghost" onclick="copyScoreToPot(${idx})">ポテンシャル＝実得点にする</button>
+        </div>
+
+        <div class="grid-4" style="margin-bottom:8px;">
+          <div>
+            <label class="field-label">実得点</label>
+            <input type="number" id="sf_score_${idx}" min="0" max="100" value="${score}" placeholder="0" oninput="updateLiveSummary()" />
+          </div>
+          <div>
+            <label class="field-label">満点</label>
+            <input type="number" id="sf_max_${idx}" min="1" max="100" value="${maxS}" oninput="updateLiveSummary()" />
+          </div>
+          <div>
+            <label class="field-label">ポテンシャル点(無制限)</label>
+            <input type="number" id="sf_pot_${idx}" min="0" max="100" value="${pot}" placeholder="空欄=実点" oninput="updateLiveSummary()" />
+          </div>
+          <div>
+            <label class="field-label">所要時間（分 : 秒）</label>
+            <div style="display:flex; gap:4px; align-items:center;">
+              <input type="number" id="sf_min_${idx}" min="0" max="120" value="${tMin}" style="padding:9px 6px;" oninput="updateLiveSummary()" />
+              <span>:</span>
+              <input type="number" id="sf_sec_${idx}" min="0" max="59" value="${tSec}" style="padding:9px 6px;" oninput="updateLiveSummary()" />
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-bottom:8px;">
+          <label class="field-label">出題系統・ジャンル（複数タップOK）</label>
+          <div class="chip-wrap" id="sf_genres_${idx}">${genreChips}</div>
+          <input type="text" id="sf_custom_genre_${idx}" value="${esc(customG)}" placeholder="細かい系統メモ（例：対数の桁数、条件付き確率）任意" style="margin-top:6px; font-size:0.82rem; padding:7px 9px;" />
+        </div>
+
+        <div style="margin-bottom:8px;">
+          <label class="field-label">失点原因タグ（1タップ）</label>
+          <div class="chip-wrap" id="sf_causes_${idx}">${causeChips}</div>
+        </div>
+
+        <div>
+          <input type="text" id="sf_note_${idx}" value="${esc(secMemo)}" placeholder="この大問の気づき・反省（任意）" style="font-size:0.82rem; padding:7px 9px;" />
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  updateLiveSummary();
+}
+
+function toggleChip(el, cls) {
+  el.classList.toggle(cls);
+}
+
+function copyScoreToPot(idx) {
+  const v = document.getElementById(`sf_score_${idx}`).value;
+  document.getElementById(`sf_pot_${idx}`).value = v;
+  updateLiveSummary();
+}
+
+function collectFormSections() {
+  const defs = appData.settings[currentSubject].sections;
+  return defs.map((s, idx) => {
+    const score = Number(document.getElementById(`sf_score_${idx}`).value || 0);
+    const maxScore = Number(document.getElementById(`sf_max_${idx}`).value || s.maxScore);
+    const potRaw = document.getElementById(`sf_pot_${idx}`).value;
+    const potential = potRaw === '' ? score : Math.max(score, Number(potRaw));
+    const tMin = Number(document.getElementById(`sf_min_${idx}`).value || 0);
+    const tSec = Number(document.getElementById(`sf_sec_${idx}`).value || 0);
+    const timeSec = tMin * 60 + tSec;
+
+    const genres = [...document.querySelectorAll(`#sf_genres_${idx} .chip.selected`)].map(el => el.dataset.genre);
+    const customGenre = document.getElementById(`sf_custom_genre_${idx}`).value.trim();
+    const causes = [...document.querySelectorAll(`#sf_causes_${idx} .chip.cause-selected`)].map(el => el.dataset.cause);
+    const note = document.getElementById(`sf_note_${idx}`).value.trim();
+
+    return {
+      id: s.id,
+      name: s.name,
+      score,
+      maxScore,
+      potential,
+      timeSec,
+      targetMin: s.targetMin,
+      overtime: timeSec > s.targetMin * 60,
+      genres,
+      customGenre,
+      causes,
+      note
+    };
+  });
+}
+
+function updateLiveSummary() {
+  const secs = collectFormSections();
+  const totalScore = secs.reduce((a, b) => a + b.score, 0);
+  const totalMax = secs.reduce((a, b) => a + b.maxScore, 0);
+  const totalPot = secs.reduce((a, b) => a + b.potential, 0);
+  const target = appData.settings[currentSubject].targetScore;
+  const diff = totalScore - target;
+  const timeLoss = totalPot - totalScore;
+  const skillGap = totalMax - totalPot;
+
+  document.getElementById('liveSummary').innerHTML = `
+    <div class="kpi-box">
+      <div class="kpi-label">合計実得点</div>
+      <div class="kpi-val">${totalScore}<span style="font-size:0.85rem;color:var(--muted);">/${totalMax}</span></div>
+      <div class="kpi-sub ${diff >= 0 ? 'good' : 'bad'}">目標(${target})比 ${diff >= 0 ? '+' : ''}${diff}点</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-label">ポテンシャル点</div>
+      <div class="kpi-val good">${totalPot}</div>
+      <div class="kpi-sub">無制限なら取れる実力</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-label">時間・戦略ロス</div>
+      <div class="kpi-val ${timeLoss > 10 ? 'bad' : 'mid'}">-${timeLoss}点</div>
+      <div class="kpi-sub">ポテンシャル − 実得点</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-label">純粋な実力ギャップ</div>
+      <div class="kpi-val">${skillGap}点</div>
+      <div class="kpi-sub">満点 − ポテンシャル</div>
+    </div>
+  `;
+}
+
+function saveRecord() {
+  const secs = collectFormSections();
+  const totalScore = secs.reduce((a, b) => a + b.score, 0);
+  const totalMax = secs.reduce((a, b) => a + b.maxScore, 0);
+  const totalPot = secs.reduce((a, b) => a + b.potential, 0);
+  const totalTimeSec = secs.reduce((a, b) => a + b.timeSec, 0);
+
+  const rec = {
+    id: editingRecordId || ('rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+    subject: currentSubject,
+    date: document.getElementById('inDate').value || todayStr(),
+    source: document.getElementById('inSource').value,
+    mode: document.getElementById('inMode').value,
+    title: document.getElementById('inTitle').value.trim() || `${document.getElementById('inSource').value}演習`,
+    order: document.getElementById('inOrder').value.trim(),
+    memo: document.getElementById('inMemo').value.trim(),
+    totalScore,
+    totalMax,
+    totalPot,
+    totalTimeSec,
+    targetAtSave: appData.settings[currentSubject].targetScore,
+    sections: secs
+  };
+
+  if (editingRecordId) {
+    const i = appData.records.findIndex(r => r.id === editingRecordId);
+    if (i >= 0) appData.records[i] = rec;
+    showToast('ログを更新したよ！');
+  } else {
+    appData.records.push(rec);
+    showToast('演習ログを保存したよ！分析タブを見てみよう🔥');
+  }
+  editingRecordId = null;
+  persistData();
+  buildLogForm(null, null);
+  switchTab('analytics');
+}
+
+/* =========================================================
+   分析ダッシュボード（KPI・SVG推移グラフ・ジャンル・失点）
+========================================================= */
+function renderAnalytics() {
+  const recs = appData.records
+    .filter(r => r.subject === currentSubject)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  const target = appData.settings[currentSubject].targetScore;
+
+  if (recs.length === 0) {
+    document.getElementById('kpiGrid').innerHTML = `
+      <div class="kpi-box" style="grid-column:1/-1; text-align:center; padding:24px;">
+        まだ ${currentSubject === '1A' ? '数ⅠA' : '数ⅡBC'} の演習データがないよ！「計測」または「結果入力」から1回分登録しよう🔥
+      </div>`;
+    document.getElementById('trendChartWrap').innerHTML = '<p class="muted-note">データが溜まると3本線グラフが表示されるよ。</p>';
+    document.getElementById('genreMatrixWrap').innerHTML = '<p class="muted-note">データなし</p>';
+    document.getElementById('causeChartWrap').innerHTML = '<p class="muted-note">データなし</p>';
+    document.getElementById('sourceCompareWrap').innerHTML = '<p class="muted-note">データなし</p>';
+    return;
+  }
+
+  const avgScore = recs.reduce((a, r) => a + r.totalScore, 0) / recs.length;
+  const avgPot = recs.reduce((a, r) => a + r.totalPot, 0) / recs.length;
+  const maxScore = Math.max(...recs.map(r => r.totalScore));
+  const avgLoss = avgPot - avgScore;
+  const avgDiff = avgScore - target;
+  const overCount = recs.reduce((a, r) => a + r.sections.filter(s => s.overtime).length, 0);
+
+  document.getElementById('kpiGrid').innerHTML = `
+    <div class="kpi-box">
+      <div class="kpi-label">平均実得点（${recs.length}回）</div>
+      <div class="kpi-val">${avgScore.toFixed(1)}<span style="font-size:0.85rem;color:var(--muted);">点</span></div>
+      <div class="kpi-sub ${avgDiff >= 0 ? 'good' : 'bad'}">目標(${target})比 ${avgDiff >= 0 ? '+' : ''}${avgDiff.toFixed(1)}</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-label">最高点 / 直近点</div>
+      <div class="kpi-val">${maxScore} <span style="font-size:0.9rem;color:var(--muted);">/ ${recs[recs.length-1].totalScore}</span></div>
+      <div class="kpi-sub">直近：${esc(recs[recs.length-1].title)}</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-label">平均ポテンシャル点</div>
+      <div class="kpi-val good">${avgPot.toFixed(1)}点</div>
+      <div class="kpi-sub">平均時間ロス：-${avgLoss.toFixed(1)}点</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-label">撤退ライン超過</div>
+      <div class="kpi-val ${overCount > 0 ? 'bad' : 'good'}">${overCount}回</div>
+      <div class="kpi-sub">1回あたり ${(overCount / recs.length).toFixed(1)}大問</div>
+    </div>
+  `;
+
+  renderTrendSVG(recs, target);
+  renderGenreMatrix(recs);
+  renderCauseBreakdown(recs);
+  renderSourceCompare(recs, target);
+}
+
+function renderTrendSVG(recs, target) {
+  const W = Math.max(540, recs.length * 76 + 80);
+  const H = 230;
+  const padL = 38, padR = 24, padT = 20, padB = 42;
+  const chartW = W - padL - padR;
+  const chartH = H - padT - padB;
+
+  const yPos = v => padT + chartH - (Math.max(0, Math.min(100, v)) / 100) * chartH;
+  const xPos = i => recs.length === 1 ? padL + chartW / 2 : padL + (i / (recs.length - 1)) * chartW;
+
+  const gridLines = [0, 20, 40, 60, 80, 100].map(v => `
+    <line x1="${padL}" y1="${yPos(v)}" x2="${W - padR}" y2="${yPos(v)}" stroke="#334155" stroke-width="1" />
+    <text x="${padL - 8}" y="${yPos(v) + 4}" fill="#94a3b8" font-size="11" text-anchor="end">${v}</text>
+  `).join('');
+
+  const targetY = yPos(target);
+  const scorePts = recs.map((r, i) => `${xPos(i)},${yPos(r.totalScore)}`).join(' ');
+  const potPts = recs.map((r, i) => `${xPos(i)},${yPos(r.totalPot)}`).join(' ');
+
+  const dots = recs.map((r, i) => {
+    const x = xPos(i), ys = yPos(r.totalScore), yp = yPos(r.totalPot);
+    const shortTitle = r.title.length > 8 ? r.title.slice(0, 8) + '…' : r.title;
+    return `
+      <circle cx="${x}" cy="${yp}" r="4.5" fill="#10b981" />
+      <text x="${x}" y="${yp - 8}" fill="#6ee7b7" font-size="10" text-anchor="middle">${r.totalPot}</text>
+      <circle cx="${x}" cy="${ys}" r="5.5" fill="#3b82f6" stroke="#0b1120" stroke-width="2" />
+      <text x="${x}" y="${ys + 16}" fill="#93c5fd" font-size="11" font-weight="700" text-anchor="middle">${r.totalScore}</text>
+      <text x="${x}" y="${H - 18}" fill="#94a3b8" font-size="10" text-anchor="middle">${esc(r.date.slice(5))}</text>
+      <text x="${x}" y="${H - 5}" fill="#cbd5e1" font-size="10" text-anchor="middle">${esc(shortTitle)}</text>
+    `;
+  }).join('');
+
+  document.getElementById('trendChartWrap').innerHTML = `
+    <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block;max-width:none;">
+      ${gridLines}
+      <line x1="${padL}" y1="${targetY}" x2="${W - padR}" y2="${targetY}" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6,4" />
+      <text x="${W - padR}" y="${targetY - 5}" fill="#fbbf24" font-size="11" font-weight="700" text-anchor="end">目標 ${target}点</text>
+      ${recs.length > 1 ? `<polyline fill="none" stroke="#10b981" stroke-width="2" stroke-dasharray="4,4" points="${potPts}" />` : ''}
+      ${recs.length > 1 ? `<polyline fill="none" stroke="#3b82f6" stroke-width="3" points="${scorePts}" />` : ''}
+      ${dots}
+    </svg>
+  `;
+}
+
+function renderGenreMatrix(recs) {
+  const stats = {};
+  recs.forEach(r => {
+    r.sections.forEach(s => {
+      const tags = [...(s.genres || [])];
+      if (s.customGenre) tags.push(s.customGenre);
+      if (tags.length === 0) tags.push('未分類');
+
+      tags.forEach(g => {
+        if (!stats[g]) stats[g] = { genre: g, count: 0, scoreSum: 0, potSum: 0, maxSum: 0, overCnt: 0, causes: {} };
+        const st = stats[g];
+        st.count++;
+        st.scoreSum += s.score;
+        st.potSum += s.potential;
+        st.maxSum += s.maxScore;
+        if (s.overtime) st.overCnt++;
+        (s.causes || []).forEach(c => { st.causes[c] = (st.causes[c] || 0) + 1; });
+      });
+    });
+  });
+
+  const rows = Object.values(stats).map(st => {
+    const rate = st.maxSum ? (st.scoreSum / st.maxSum) * 100 : 0;
+    const potRate = st.maxSum ? (st.potSum / st.maxSum) * 100 : 0;
+    const overRate = (st.overCnt / st.count) * 100;
+    const topCause = Object.entries(st.causes).sort((a, b) => b[1] - a[1])[0];
+    let rank = { text: '🚨 危険地帯', cls: 'b-c' };
+    if (rate >= 85) rank = { text: '🔥 得意', cls: 'b-s' };
+    else if (rate >= 70) rank = { text: '✅ 安定', cls: 'b-a' };
+    else if (rate >= 55) rank = { text: '⚠️ 要強化', cls: 'b-b' };
+    return { ...st, rate, potRate, overRate, topCause: topCause ? `${topCause[0]}(${topCause[1]})` : '-', rank };
+  });
+
+  const sortMode = document.getElementById('genreSort').value;
+  if (sortMode === 'weak') rows.sort((a, b) => a.rate - b.rate);
+  else if (sortMode === 'strong') rows.sort((a, b) => b.rate - a.rate);
+  else if (sortMode === 'overtime') rows.sort((a, b) => b.overRate - a.overRate);
+  else rows.sort((a, b) => b.count - a.count);
+
+  document.getElementById('genreMatrixWrap').innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>ジャンル・系統</th>
+          <th>判定</th>
+          <th>得点率</th>
+          <th>ポテンシャル率</th>
+          <th>時間超過率</th>
+          <th>最多失点原因</th>
+          <th>回数</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows.map(r => `
+          <tr>
+            <td><strong>${esc(r.genre)}</strong></td>
+            <td><span class="badge ${r.rank.cls}">${r.rank.text}</span></td>
+            <td><strong>${r.rate.toFixed(1)}%</strong></td>
+            <td class="good">${r.potRate.toFixed(1)}%</td>
+            <td class="${r.overRate >= 40 ? 'bad' : ''}">${r.overRate.toFixed(0)}%</td>
+            <td>${esc(r.topCause)}</td>
+            <td>${r.count}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+function renderCauseBreakdown(recs) {
+  const counts = {};
+  const lostPts = {};
+  LOSS_CAUSES.forEach(c => { counts[c] = 0; lostPts[c] = 0; });
+
+  recs.forEach(r => {
+    r.sections.forEach(s => {
+      const miss = Math.max(0, s.maxScore - s.score);
+      (s.causes || []).forEach(c => {
+        counts[c] = (counts[c] || 0) + 1;
+        lostPts[c] = (lostPts[c] || 0) + miss;
+      });
+    });
+  });
+
+  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const maxC = Math.max(1, ...entries.map(e => e[1]));
+
+  document.getElementById('causeChartWrap').innerHTML = entries.map(([c, cnt]) => `
+    <div class="bar-row">
+      <span>${esc(c)}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${(cnt / maxC) * 100}%"></div></div>
+      <span style="text-align:right; font-weight:700;">${cnt}回</span>
+    </div>
+  `).join('');
+}
+
+function renderSourceCompare(recs, target) {
+  const bySrc = {};
+  recs.forEach(r => {
+    if (!bySrc[r.source]) bySrc[r.source] = { sum: 0, pot: 0, cnt: 0 };
+    bySrc[r.source].sum += r.totalScore;
+    bySrc[r.source].pot += r.totalPot;
+    bySrc[r.source].cnt++;
+  });
+  const rows = Object.entries(bySrc).sort((a, b) => (b[1].sum / b[1].cnt) - (a[1].sum / a[1].cnt));
+  document.getElementById('sourceCompareWrap').innerHTML = `
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>出典</th><th>回数</th><th>平均点</th><th>ポテンシャル</th><th>目標比</th></tr></thead>
+        <tbody>
+          ${rows.map(([src, d]) => {
+            const avg = d.sum / d.cnt;
+            const diff = avg - target;
+            return `
+              <tr>
+                <td><strong>${esc(src)}</strong></td>
+                <td>${d.cnt}</td>
+                <td><strong>${avg.toFixed(1)}</strong></td>
+                <td class="good">${(d.pot / d.cnt).toFixed(1)}</td>
+                <td class="${diff >= 0 ? 'good' : 'bad'}">${diff >= 0 ? '+' : ''}${diff.toFixed(1)}</td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+/* =========================================================
+   履歴・設定・JSONバックアップ
+========================================================= */
+function renderHistory() {
+  const filter = document.getElementById('histSourceFilter').value;
+  const recs = appData.records
+    .filter(r => r.subject === currentSubject && (filter === 'ALL' || r.source === filter))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+
+  const wrap = document.getElementById('historyList');
+  if (recs.length === 0) {
+    wrap.innerHTML = '<p class="muted-note">該当する履歴がないよ。</p>';
+    return;
+  }
+
+  wrap.innerHTML = recs.map(r => {
+    const diff = r.totalScore - (r.targetAtSave ?? appData.settings[currentSubject].targetScore);
+    const loss = r.totalPot - r.totalScore;
+    const secLines = r.sections.map(s => `
+      <div style="font-size:0.78rem; padding:4px 0; border-top:1px dashed var(--border); display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+        <span>
+          <strong>${esc(s.name)}</strong> [${esc([...(s.genres||[]), s.customGenre].filter(Boolean).join('/'))}]
+          ${s.causes?.length ? `<span class="bad">(${esc(s.causes.join(','))})</span>` : ''}
+        </span>
+        <span>${s.score}/${s.maxScore}点 (Pot:${s.potential}) / ${formatMMSS(s.timeSec*1000)} ${s.overtime ? '⚠️' : ''}</span>
+      </div>
+    `).join('');
+
+    return `
+      <div class="sec-form-card">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
+          <div>
+            <span class="badge b-a">${esc(r.source)}</span>
+            <strong style="margin-left:4px;">${esc(r.title)}</strong>
+            <span class="muted-note" style="margin-left:6px;">${esc(r.date)} / ${esc(r.mode)}分</span>
+          </div>
+          <div style="font-weight:900; font-size:1.05rem;">
+            ${r.totalScore}点
+            <span class="${diff >= 0 ? 'good' : 'bad'}" style="font-size:0.8rem;">(${diff >= 0 ? '+' : ''}${diff})</span>
+            <span class="good" style="font-size:0.8rem;">Pot:${r.totalPot}</span>
+            <span class="mid" style="font-size:0.78rem;">ロス:-${loss}</span>
+          </div>
+        </div>
+        ${r.order ? `<div class="muted-note" style="margin-top:4px;">解き順: ${esc(r.order)}</div>` : ''}
+        ${r.memo ? `<div style="font-size:0.82rem; margin:6px 0; color:#cbd5e1;">💬 ${esc(r.memo)}</div>` : ''}
+        <details style="margin-top:6px;">
+          <summary style="cursor:pointer; font-size:0.78rem; color:var(--muted);">大問別内訳を見る</summary>
+          <div style="margin-top:6px;">${secLines}</div>
+        </details>
+        <div style="display:flex; gap:8px; margin-top:8px;">
+          <button class="btn btn-sm" onclick="editRecord('${r.id}')">✏️ 編集</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteRecord('${r.id}')">🗑 削除</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function editRecord(id) {
+  const rec = appData.records.find(r => r.id === id);
+  if (!rec) return;
+  editingRecordId = id;
+  buildLogForm(rec, null);
+  switchTab('log');
+}
+
+function deleteRecord(id) {
+  if (!confirm('この演習ログを削除する？')) return;
+  appData.records = appData.records.filter(r => r.id !== id);
+  persistData();
+  renderHistory();
+  showToast('削除したよ');
+}
+
+function renderSettings() {
+  const st = appData.settings[currentSubject];
+  document.getElementById('setTargetScore').value = st.targetScore;
+  document.getElementById('settingsSections').innerHTML = st.sections.map((s, i) => `
+    <div class="grid-3" style="margin-bottom:8px;">
+      <div>
+        <label class="field-label">大問名</label>
+        <input type="text" id="set_name_${i}" value="${esc(s.name)}" />
+      </div>
+      <div>
+        <label class="field-label">標準満点</label>
+        <input type="number" id="set_max_${i}" value="${s.maxScore}" />
+      </div>
+      <div>
+        <label class="field-label">撤退目標時間(分)</label>
+        <input type="number" id="set_min_${i}" value="${s.targetMin}" />
+      </div>
+    </div>
+  `).join('');
+}
+
+function saveSubjectSettings() {
+  const st = appData.settings[currentSubject];
+  st.targetScore = Number(document.getElementById('setTargetScore').value || 80);
+  st.sections = st.sections.map((s, i) => ({
+    ...s,
+    name: document.getElementById(`set_name_${i}`).value.trim() || s.name,
+    maxScore: Number(document.getElementById(`set_max_${i}`).value || s.maxScore),
+    targetMin: Number(document.getElementById(`set_min_${i}`).value || s.targetMin)
+  }));
+  persistData();
+  timerState = createEmptyTimerState(currentSubject);
+  renderAll();
+  showToast('設定を保存したよ！');
+}
+
+function exportJSONFile() {
+  const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `kyotsu-math-backup-${todayStr()}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast('JSONファイルを保存したよ！');
+}
+
+async function copyJSONClipboard() {
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(appData));
+    showToast('JSONをクリップボードにコピーしたよ！');
+  } catch (e) {
+    document.getElementById('jsonPasteArea').value = JSON.stringify(appData);
+    showToast('下の枠に出力したからコピーしてね');
+  }
+}
+
+function applyImportJSON(rawText, overwrite = false) {
+  try {
+    const incoming = JSON.parse(rawText);
+    if (!incoming || !Array.isArray(incoming.records)) throw new Error('形式エラー');
+    if (overwrite) {
+      appData = {
+        version: 1,
+        prefs: incoming.prefs || appData.prefs,
+        settings: incoming.settings || appData.settings,
+        records: incoming.records
+      };
+    } else {
+      const map = new Map(appData.records.map(r => [r.id, r]));
+      incoming.records.forEach(r => map.set(r.id, r));
+      appData.records = [...map.values()];
+    }
+    persistData();
+    renderAll();
+    showToast(overwrite ? '完全上書きで復元したよ！' : `マージ完了！（合計 ${appData.records.length}件）`);
+  } catch (e) {
+    alert('JSONの読み込みに失敗したよ。形式を確認してね。');
+  }
+}
+
+function importJSONFile(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => applyImportJSON(reader.result, false);
+  reader.readAsText(file);
+  ev.target.value = '';
+}
+
+function importJSONText(overwrite) {
+  const txt = document.getElementById('jsonPasteArea').value.trim();
+  if (!txt) return showToast('JSONを貼り付けてね');
+  if (overwrite && !confirm('今のデータを消して完全上書きする？')) return;
+  applyImportJSON(txt, overwrite);
+}
+
+/* =========================================================
+   初期化 & Service Worker登録
+========================================================= */
+function renderAll() {
+  document.getElementById('optSound').checked = !!appData.prefs.sound;
+  document.getElementById('optFlash').checked = !!appData.prefs.flash;
+  renderTimerUI();
+  buildLogForm(null, null);
+  renderAnalytics();
+  renderHistory();
+  renderSettings();
+}
+
+renderAll();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
